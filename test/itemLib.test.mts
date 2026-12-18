@@ -1,4 +1,6 @@
+import { VirusScanError } from '@axiumine/koa-utils/files/VirusScanError'
 import { IFileUpload } from '@axiumine/koa-utils/koa/IFileUpload'
+import { GraphQLError } from 'graphql'
 import { trusted, Types } from 'mongoose'
 import { Readable } from 'stream'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -178,6 +180,38 @@ describe('storeItemImage', () => {
     await expect(storeItemImage(upload, itemId)).resolves.toMatchObject({
       fileName: `${itemId.toHexString()}.avif`
     })
+  })
+
+  // koa-utils 12 fails closed with a `VirusScanError`. `VIRUS_FOUND` is a verdict on the uploaded file, so the
+  // owner gets a 422 with a sentence they can act on; left alone it would travel to `tryCatchRethrow`, which
+  // answers every non-GraphQL error with a 500 and a Sentry exception, as if the platform had broken.
+  it('answers an infected picture with a 422 that names neither the virus nor the file', async () => {
+    uploadTempImage.mockRejectedValue(new VirusScanError('VIRUS_FOUND', ['Eicar-Test-Signature']))
+
+    const refused = await storeItemImage(upload, itemId).catch((e: GraphQLError) => e)
+
+    expect(refused).toBeInstanceOf(GraphQLError)
+    expect((refused as GraphQLError).message).toBe('Unprocessable Content')
+    expect((refused as GraphQLError).extensions).toEqual({
+      http: { status: 422 },
+      description: 'The picture was refused by the virus scan. Choose another file.'
+    })
+  })
+
+  // `SCAN_FAILED` is ClamAV giving no verdict: the platform's fault, not the uploader's. It must stay the 500 that
+  // is reported, so the very same error object reaches `tryCatchRethrow`.
+  it('hands a scan that did not complete on untouched, so it stays a reported 500', async () => {
+    const failed = new VirusScanError('SCAN_FAILED', [], { cause: new Error('clamd down') })
+    uploadTempImage.mockRejectedValue(failed)
+
+    await expect(storeItemImage(upload, itemId)).rejects.toBe(failed)
+  })
+
+  it('hands any other refusal on untouched', async () => {
+    const other = new Error('Error storing image')
+    uploadTempImage.mockRejectedValue(other)
+
+    await expect(storeItemImage(upload, itemId)).rejects.toBe(other)
   })
 })
 
