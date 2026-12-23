@@ -94,7 +94,7 @@ and no Keygrip here — the refresh cookie belongs to `marketplace-dev-authentic
 which is also what writes the session this one reads.
 
 `start()` additionally arms the antivirus (`initClamScan()`) before the server is built, so the
-integration project needs **clamd listening on `/var/run/clamav/clamd.ctl`** on top of the two
+integration project needs **clamd listening on `/var/run/clamav/clamd.ctl`** (or on the socket `CLAMD_SOCKET` names, as CI does with its own container) on top of the two
 datasources. This service really does accept uploads (`graphql-upload` + `sharp` + `clamscan`),
 so a missing clamd is a boot failure by design — an image must never reach disk unscanned — and
 the unit project covers that failure path with a mock.
