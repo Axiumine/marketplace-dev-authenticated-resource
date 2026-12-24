@@ -527,6 +527,8 @@ function resetStartMocks() {
   // when `REDIS_IS_CLUSTER` is not `'1'`, and `validEnv()`'s `'0'` is that branch.
   for (const k of REQUIRED_ENV_VARS) vi.stubEnv(k, shaped(k))
   vi.stubEnv('REDIS_URL', 'redis://127.0.0.1:6379')
+  // Unset unless a test names one: CI exports it for the integration project.
+  vi.stubEnv('CLAMD_SOCKET', undefined)
 }
 
 describe('start (failure path)', () => {
@@ -598,12 +600,25 @@ describe('start (failure path)', () => {
 
     await start()
 
-    expect(initClamScan).toHaveBeenCalledTimes(1)
+    // No CLAMD_SOCKET: koa-utils keeps its own socket.
+    expect(initClamScan).toHaveBeenCalledExactlyOnceWith(undefined)
     expect(captureException).toHaveBeenCalledWith(error)
     expect(disconnectAllDatabases).toHaveBeenCalledWith(1)
     expect(errorLog).toHaveBeenCalledWith('error', error)
     // Nothing asks a scanner that failed to start how old its signatures are.
     expect(reportClamSignatureAge).not.toHaveBeenCalled()
+  })
+
+  // CI has no daemon on the runner: it starts one in a container and names its socket.
+  it('reaches clamd on the socket CLAMD_SOCKET names', async () => {
+    vi.stubEnv('CLAMD_SOCKET', '/run/ci/clamd.ctl')
+    initClamScan.mockRejectedValueOnce(new Error('stop the boot here'))
+
+    await start()
+
+    expect(initClamScan).toHaveBeenCalledExactlyOnceWith({
+      clamdscan: { socket: '/run/ci/clamd.ctl', timeout: 60_000, multiscan: true, localFallback: false }
+    })
   })
 
   /*

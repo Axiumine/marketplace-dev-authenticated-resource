@@ -10,6 +10,7 @@ import type { EnvShape } from '@axiumine/marketplace-common/others/assertEnvShap
 import { assertEnvShape } from '@axiumine/marketplace-common/others/assertEnvShape'
 import { assertRedisNamespace } from '@axiumine/marketplace-common/others/assertRedisNamespace'
 import { IContextShopOwnerAuthenticatedResource } from '@lib/auth/IContextShopOwnerAuthenticatedResource.mjs'
+import { clamdOptions } from '@lib/clam/clamdOptions.mjs'
 import { reportClamSignatureAge } from '@lib/clam/reportClamSignatureAge.mjs'
 import { authorizationAuthenticatedResourceHandler } from '@lib/db/authorizationAuthenticatedResourceHandler.mjs'
 import { disconnectAllDatabases } from '@lib/db/disconnectAllDatabases.mjs'
@@ -323,7 +324,7 @@ export async function start() {
      * this platform runs `freshclam`, so the age is read here and reported — never thrown on, because a
      * stale scanner is worse than a fresh one and far better than refusing to serve at all.
      */
-    const clam = await initClamScan()
+    const clam = await initClamScan(clamdOptions(process.env.CLAMD_SOCKET))
 
     await reportClamSignatureAge(clam)
 

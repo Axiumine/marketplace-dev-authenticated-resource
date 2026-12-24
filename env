@@ -150,3 +150,6 @@ DSN="https://xxxxxxxxxxxxxx@bugsink.lan/1"
 # Required by ./qodana.sh to run the paid `jetbrains/qodana-js:2026.2` linter and to
 # enable coverage / license-audit / taint inspections.
 QODANA_TOKEN=
+
+# Optional: the unix socket of clamd, when it is not /var/run/clamav/clamd.ctl. CI names the socket of its own daemon here.
+# CLAMD_SOCKET=
