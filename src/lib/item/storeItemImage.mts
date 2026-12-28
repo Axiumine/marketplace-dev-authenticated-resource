@@ -1,4 +1,6 @@
 import { uploadTempImage } from '@axiumine/koa-utils/files/uploadTempImage'
+import { VirusScanError } from '@axiumine/koa-utils/files/VirusScanError'
+import { throwUnprocessableContentError } from '@axiumine/koa-utils/graphQL/throw/throwUnprocessableContentError'
 import { IFileUpload } from '@axiumine/koa-utils/koa/IFileUpload'
 import { Types } from 'mongoose'
 
@@ -37,12 +39,24 @@ export interface IStoredItemImage {
  * This returns rather than moves: the move is `moveFileStaticDomain`, and it belongs on the far side
  * of the insert. See `itemAdd` for why the two straddle it.
  *
+ * ⚠️ **An infected picture is the uploader's fault and answers 422; a scan that did not finish is ours and
+ * answers 500.** Since koa-utils 12 the upload fails closed with a `VirusScanError` whose `code` tells the two
+ * apart: `VIRUS_FOUND` is a verdict on this file, so it is turned into the 422 the owner sees as a message
+ * (and it no longer lands in Sentry as an exception, koa-utils has already raised its own warning for it);
+ * `SCAN_FAILED` means ClamAV gave no verdict, which is a fault of the platform and must stay a 500 that is
+ * reported, so it is rethrown untouched for `tryCatchRethrow`. The text names neither the virus nor the path.
+ *
  * ⚠️ **Both names are built here, and the difference between them is not cosmetic** — see
  * `destBaseName`. The extension comes from `uploadTempImage`'s answer rather than from the upload, so
  * the document's name and the file's name are two derivations of one value instead of two guesses.
  */
 export async function storeItemImage(image: Promise<IFileUpload>, itemId: Types.ObjectId): Promise<IStoredItemImage> {
-  const { tempFile, ext } = await uploadTempImage(image)
+  const { tempFile, ext } = await uploadTempImage(image).catch((e: unknown) => {
+    if (e instanceof VirusScanError && e.code === 'VIRUS_FOUND') {
+      throwUnprocessableContentError('The picture was refused by the virus scan. Choose another file.')
+    }
+    throw e
+  })
   const destBaseName = itemId.toHexString()
 
   return { tempFile, fileName: `${destBaseName}.${ext}`, destBaseName }
