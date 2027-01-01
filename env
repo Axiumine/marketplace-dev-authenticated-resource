@@ -92,9 +92,7 @@ MONGO_TEST_PWDDBRW=
 
 MONGO_TEST_DB=dbMarketplaceTestOwnerRes
 
-
 NODE_ENV=development
-
 
 UPLOAD_DIR=/media/xxx
 
@@ -148,13 +146,6 @@ STATIC_FOLDER=/media/xxx/static
 # Optional: an empty or missing DSN leaves the Sentry SDK inert and the service still boots.
 # Deliberately absent from REQUIRED_ENV_VARS in src/index.mts — do not add it back.
 DSN="https://xxxxxxxxxxxxxx@bugsink.lan/1"
-
-# ── Qodana Ultimate Plus ──────────────────────────────────────────────────────
-# Project token from https://qodana.cloud (project settings → token). One token per
-# Cloud project: sharing one across services uploads every scan into the same project.
-# Required by ./qodana.sh to run the paid `jetbrains/qodana-js:2026.2` linter and to
-# enable coverage / license-audit / taint inspections.
-QODANA_TOKEN=
 
 # Optional: the unix socket of clamd, when it is not /var/run/clamav/clamd.ctl. CI names the socket of its own daemon here.
 # CLAMD_SOCKET=
